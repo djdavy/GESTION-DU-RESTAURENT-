@@ -1,0 +1,2189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Le Comptoir — Commande & Gestion QR Code (lecomptoir.fr)</title>
+  <!-- Google Fonts : Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              900: '#0B132B',
+              800: '#0F172A',
+              700: '#1E293B',
+            },
+            lime: {
+              neon: '#D9F94B',
+              bright: '#C8F938',
+            },
+            surface: '#F4F6FB',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 30px -5px rgba(11, 19, 43, 0.06)',
+            card: '0 4px 20px -2px rgba(11, 19, 43, 0.05)',
+            lime: '0 8px 20px -4px rgba(217, 249, 75, 0.45)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F4F6FB;
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #0B132B;
+      font-family: 'Inter', sans-serif;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Animation faisceau scanner QR */
+    @keyframes scanBeam {
+      0%, 100% { top: 12%; }
+      50% { top: 82%; }
+    }
+    .animate-scan {
+      animation: scanBeam 2.2s ease-in-out infinite;
+    }
+
+    /* Animation pulse subtil */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.12); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: inherit;
+      border: 2px solid #D9F94B;
+      animation: pulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    /* Custom Scrollbar propre */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#D9F94B] selection:text-[#0B132B]">
+
+  <!-- ===================================================================== -->
+  <!-- BARRE DE NAVIGATION SUPÉRIEURE FIXE (3 VUES)                          -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-50 bg-[#0B132B]/95 backdrop-blur-md text-white border-b border-white/10 shadow-lg">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+      <!-- Logo & Domaine -->
+      <div class="flex items-center gap-2.5 w-full sm:w-auto justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-[#D9F94B] text-[#0B132B] flex items-center justify-center font-display font-extrabold text-sm shadow-lime">
+            LC
+          </div>
+          <div>
+            <span class="font-display font-bold tracking-tight text-sm sm:text-base block leading-none">Le Comptoir</span>
+            <span class="text-[11px] text-slate-400 font-medium">lecomptoir.fr</span>
+          </div>
+        </div>
+        <!-- Badge Table Active Mobile -->
+        <button onclick="switchMainMode('tables')" id="header-table-badge" class="sm:hidden px-2.5 py-1 rounded-full bg-[#D9F94B] text-[#0B132B] text-xs font-extrabold current-table-text">
+          Table 05
+        </button>
+      </div>
+
+      <!-- Sélecteur de Mode -->
+      <nav class="flex items-center bg-white/10 p-1 rounded-2xl w-full sm:w-auto justify-between sm:justify-center gap-1" aria-label="Modes de navigation">
+        <button onclick="switchMainMode('client')" id="nav-client" class="mode-btn flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-[#D9F94B] text-[#0B132B] shadow-sm">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>Vue Client</span>
+        </button>
+        <button onclick="switchMainMode('tables')" id="nav-tables" class="mode-btn flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+          <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+          <span>Tables & QR</span>
+        </button>
+        <button onclick="switchMainMode('manager')" id="nav-manager" class="mode-btn flex-1 sm:flex-initial px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-slate-300 hover:text-white relative">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span>Espace Gérant</span>
+          <span id="nav-manager-badge" class="hidden ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-tight">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTENEUR PRINCIPAL -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-8 flex flex-col items-center">
+
+    <!-- =================================================================== -->
+    <!-- VUE 1 : TABLES & QR CODE (Tables 01 à 06)                           -->
+    <!-- =================================================================== -->
+    <section id="view-tables" class="hidden w-full max-w-3xl">
+      <div class="text-center mb-6">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B132B] text-[#D9F94B] text-xs font-bold mb-2">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> QR Code unique par table
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0B132B]">Sélectionnez une table à scanner</h1>
+        <p class="text-sm text-slate-500 mt-1">Cliquez sur une table pour simuler le scan du QR code et ouvrir le menu instantanément.</p>
+      </div>
+
+      <!-- Grille des 6 tables avec illustration d'assiettes et QR codes -->
+      <div id="tables-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
+        <!-- Généré dynamiquement par JS -->
+      </div>
+
+      <!-- Overlay de simulation de scan QR laser vert citron -->
+      <div id="qr-scanner-overlay" class="hidden fixed inset-0 z-50 bg-[#0B132B]/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-[#0B132B] border border-white/15 rounded-[32px] p-8 max-w-xs w-full text-center text-white shadow-2xl">
+          <p class="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-1">Scanner le QR code</p>
+          <p id="scanning-table-label" class="text-lg font-extrabold text-[#D9F94B] mb-6">TABLE 05</p>
+
+          <!-- Cadre QR Code avec faisceau vert lime -->
+          <div class="relative w-48 h-48 mx-auto bg-white rounded-3xl p-4 flex items-center justify-center shadow-inner overflow-hidden">
+            <div class="absolute top-2.5 left-2.5 w-6 h-6 border-t-4 border-l-4 border-[#D9F94B] rounded-tl-lg"></div>
+            <div class="absolute top-2.5 right-2.5 w-6 h-6 border-t-4 border-r-4 border-[#D9F94B] rounded-tr-lg"></div>
+            <div class="absolute bottom-2.5 left-2.5 w-6 h-6 border-b-4 border-l-4 border-[#D9F94B] rounded-bl-lg"></div>
+            <div class="absolute bottom-2.5 right-2.5 w-6 h-6 border-b-4 border-r-4 border-[#D9F94B] rounded-br-lg"></div>
+
+            <!-- SVG QR Code -->
+            <svg viewBox="0 0 100 100" class="w-36 h-36 text-[#0B132B]" fill="currentColor">
+              <path d="M10 10h25v25H10V10zm5 5v15h15V15H15zm5 5h5v5h-5v-5zm45-10h25v25H65V10zm5 5v15h15V15H70zm5 5h5v5h-5v-5zM10 65h25v25H10V65zm5 5v15h15V70H15zm5 5h5v5h-5v-5zm25-65h5v10h-5V10zm10 5h5v5h-5v-5zM45 25h10v5H45v-5zm-5 15h5v10h-5V40zm10 5h10v5H50v-5zm15-5h5v15h-5V40zm10 5h15v5H75v-5zM15 45h15v5H15v-5zm20 10h10v5H35v-5zm15 5h5v15h-5V60zm10 5h10v5H60v-5zm15-5h5v10h-5V60zm-30 20h15v5H45v-5zm20 5h10v5H65v-5zm15-10h10v15H80V75z"/>
+            </svg>
+
+            <!-- Faisceau laser vert lime -->
+            <div class="animate-scan absolute left-2 right-2 h-1 bg-[#D9F94B] shadow-[0_0_12px_#D9F94B] rounded-full"></div>
+          </div>
+
+          <div class="mt-6 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-medium text-slate-200">
+            <i data-lucide="globe" class="w-3.5 h-3.5 text-[#D9F94B]"></i>
+            <span id="scanning-url">lecomptoir.fr/menu?table=05</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VUE 2 : VUE CLIENT (Interface Téléphone Interactive Complète)      -->
+    <!-- =================================================================== -->
+    <section id="view-client" class="w-full max-w-[430px] mx-auto">
+      <div class="bg-white rounded-[36px] shadow-[0_20px_60px_-15px_rgba(11,19,43,0.16)] border-[6px] border-[#0B132B] overflow-hidden flex flex-col min-h-[740px] relative">
+
+        <!-- Barre d'adresse navigateur simulée -->
+        <div class="bg-[#F8FAFC] px-4 pt-3 pb-2.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+          </div>
+          <div class="flex-1 bg-white border border-slate-200 rounded-full px-3 py-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-600 shadow-2xs">
+            <i data-lucide="lock" class="w-3 h-3 text-emerald-600"></i>
+            <span id="browser-url">lecomptoir.fr/menu</span>
+          </div>
+          <button onclick="switchMainMode('tables')" title="Changer de table" class="text-[11px] font-bold text-[#0B132B] bg-[#D9F94B] px-2 py-0.5 rounded-full hover:brightness-95 transition">
+            QR
+          </button>
+        </div>
+
+        <!-- Bannière Notification Serveur Prévenu -->
+        <div id="waiter-banner" class="hidden mx-4 mt-3 bg-[#0B132B] text-white p-3 rounded-2xl flex items-center gap-3 shadow-lg transition-all">
+          <div class="w-9 h-9 rounded-xl bg-[#D9F94B] text-[#0B132B] flex items-center justify-center shrink-0">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-extrabold text-[#D9F94B]">Serveur prévenu</p>
+            <p id="waiter-banner-text" class="text-xs text-slate-200 truncate">Il arrive à la Table 05</p>
+          </div>
+          <button onclick="hideWaiterBanner()" class="text-slate-400 hover:text-white p-1">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Conteneur Toast Notifications (+1 burger, +1 boisson, etc.) -->
+        <div id="client-toast-container" class="fixed sm:absolute top-20 right-4 z-40 flex flex-col gap-2 pointer-events-none"></div>
+
+        <!-- =============================================================== -->
+        <!-- ÉTAPE CLIENT A : MENU DIGITAL                                   -->
+        <!-- =============================================================== -->
+        <div id="client-step-menu" class="flex-1 flex flex-col p-4 pb-24">
+          <!-- En-tête Bleu Nuit -->
+          <div class="bg-[#0B132B] text-white rounded-3xl p-5 shadow-soft relative overflow-hidden">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400 block mb-1">BIENVENUE</span>
+                <h2 class="text-2xl font-extrabold tracking-tight text-white">Le Comptoir</h2>
+              </div>
+              <div class="flex flex-col items-end gap-1.5">
+                <button onclick="switchMainMode('tables')" title="Changer de table" class="px-3.5 py-1.5 rounded-full bg-[#D9F94B] text-[#0B132B] font-display font-extrabold text-xs shadow-lime hover:scale-105 transition flex items-center gap-1">
+                  <span class="current-table-text">Table 05</span>
+                  <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+                <button onclick="showClientStep('tracking')" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-bold text-[#D9F94B] flex items-center gap-1 transition">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#D9F94B] animate-ping"></span>
+                  <span>Suivi commande</span>
+                </button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-300 mt-2.5 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-[#D9F94B]"></i>
+              Commandez directement depuis votre table
+            </p>
+          </div>
+
+          <!-- Barre de recherche rapide -->
+          <div class="mt-3.5 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="client-search-input" oninput="setSearchQuery(this.value)" placeholder="Rechercher un plat, un ingrédient..." class="w-full bg-[#F4F6FB] border border-slate-200/80 focus:border-[#0B132B] focus:bg-white rounded-2xl pl-9 pr-8 py-2 text-xs text-[#0B132B] placeholder:text-slate-400 focus:outline-none transition">
+            <button id="clear-search-btn" onclick="clearSearchQuery()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0B132B]">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Onglets Catégories : Tout | Plats | Boissons | Desserts -->
+          <div class="flex items-center gap-2 mt-3 overflow-x-auto no-scrollbar pb-1" id="category-tabs">
+            <button onclick="setCategory('Tout')" data-cat="Tout" class="cat-btn px-4 py-2 rounded-full text-xs font-bold bg-[#0B132B] text-white transition shrink-0">Tout</button>
+            <button onclick="setCategory('Plats')" data-cat="Plats" class="cat-btn px-4 py-2 rounded-full text-xs font-bold bg-[#F4F6FB] text-slate-600 hover:bg-slate-200/70 transition shrink-0">Plats</button>
+            <button onclick="setCategory('Boissons')" data-cat="Boissons" class="cat-btn px-4 py-2 rounded-full text-xs font-bold bg-[#F4F6FB] text-slate-600 hover:bg-slate-200/70 transition shrink-0">Boissons</button>
+            <button onclick="setCategory('Desserts')" data-cat="Desserts" class="cat-btn px-4 py-2 rounded-full text-xs font-bold bg-[#F4F6FB] text-slate-600 hover:bg-slate-200/70 transition shrink-0">Desserts</button>
+          </div>
+
+          <!-- Liste des Plats -->
+          <div id="menu-items-list" class="mt-3 space-y-3 flex-1">
+            <!-- Rendu dynamique par JS -->
+          </div>
+
+          <!-- Accès rapide Services Table depuis le menu -->
+          <div class="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-400 font-medium">Besoin d'aide à table ?</span>
+            <button onclick="showClientStep('services')" class="font-bold text-[#0B132B] underline decoration-[#D9F94B] decoration-2 underline-offset-4 hover:opacity-80">
+              Appeler serveur / Wi-Fi →
+            </button>
+          </div>
+        </div>
+
+        <!-- Barre Flottante Panier en bas -->
+        <div id="floating-cart-bar" class="hidden absolute bottom-0 inset-x-0 p-3.5 bg-white/95 backdrop-blur-md border-t border-slate-100 z-30">
+          <button onclick="openCartDrawer()" class="w-full bg-[#0B132B] hover:bg-[#1E293B] text-white rounded-2xl py-3.5 px-4 flex items-center justify-between shadow-xl transition active:scale-[0.99]">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-[#D9F94B] text-[#0B132B] flex items-center justify-center font-extrabold text-xs">
+                <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+              </div>
+              <span id="cart-count-label" class="text-xs font-semibold text-slate-200">2 articles</span>
+            </div>
+            <span id="cart-total-btn" class="text-sm font-extrabold text-[#D9F94B]">Voir panier • 19,00 €</span>
+          </button>
+        </div>
+
+        <!-- Tiroir / Modale Récapitulatif du Panier (Gestion quantités, notes & validation) -->
+        <div id="cart-drawer-overlay" class="hidden absolute inset-0 z-40 bg-[#0B132B]/70 backdrop-blur-xs flex flex-col justify-end">
+          <div class="bg-white rounded-t-[32px] p-5 max-h-[85%] flex flex-col shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 class="font-display font-extrabold text-lg text-[#0B132B]">Votre panier</h3>
+                <p class="text-[11px] text-slate-500 font-medium"><span class="current-table-text">Table 05</span> • Service à table</p>
+              </div>
+              <button onclick="closeCartDrawer()" class="w-8 h-8 rounded-full bg-[#F4F6FB] text-[#0B132B] flex items-center justify-center hover:bg-slate-200 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Liste des articles du panier -->
+            <div id="cart-drawer-items" class="py-3 space-y-3 overflow-y-auto flex-1">
+              <!-- Généré par JS -->
+            </div>
+
+            <!-- Note / Précision cuisine -->
+            <div class="pt-2 pb-3 border-t border-slate-100">
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">Note pour la cuisine (optionnel)</label>
+              <input type="text" id="cart-kitchen-note" placeholder="Ex : Sans oignons, cuisson à point, glaçons..." class="w-full bg-[#F4F6FB] border border-slate-200 rounded-xl px-3 py-2 text-xs text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B132B]">
+            </div>
+
+            <!-- Total & Bouton Commander -->
+            <div class="pt-2 space-y-2.5">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-bold text-slate-500">Total à commander</span>
+                <span id="cart-drawer-total" class="font-display font-extrabold text-xl text-[#0B132B]">19,00 €</span>
+              </div>
+              <button onclick="placeOrder()" class="w-full py-3.5 px-4 rounded-2xl bg-[#0B132B] hover:bg-[#1E293B] text-[#D9F94B] text-sm font-extrabold flex items-center justify-center gap-2 shadow-xl transition active:scale-[0.99]">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>Valider la commande en cuisine</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ÉTAPE CLIENT B : COMMANDE CONFIRMÉE & SUIVI EN DIRECT           -->
+        <!-- =============================================================== -->
+        <div id="client-step-tracking" class="hidden flex-1 flex flex-col p-5 justify-between">
+          <div>
+            <button onclick="showClientStep('menu')" class="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#0B132B] mb-2">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Retour au menu
+            </button>
+
+            <!-- Check Vert Lime -->
+            <div class="w-16 h-16 rounded-full bg-[#D9F94B] text-[#0B132B] flex items-center justify-center mx-auto mt-1 shadow-lime">
+              <i data-lucide="check" class="w-8 h-8 stroke-[3]"></i>
+            </div>
+
+            <div class="text-center mt-3.5">
+              <h2 class="text-2xl font-extrabold text-[#0B132B]">Commande confirmée</h2>
+              <p id="order-meta-subtitle" class="text-xs font-semibold text-slate-500 mt-1">N°128 • Table 05 • 19,00 €</p>
+            </div>
+
+            <!-- Badge Temps Estimé -->
+            <div class="mt-4 bg-[#F4F6FB] rounded-2xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-bold text-[#0B132B]">
+              <i data-lucide="clock" class="w-4 h-4 text-[#0B132B]"></i>
+              <span id="tracking-eta-text">Prête dans 15–20 min</span>
+            </div>
+
+            <!-- Timeline 4 étapes -->
+            <div class="mt-5 bg-white border border-slate-100 rounded-3xl p-5 shadow-card space-y-5 relative" id="tracking-timeline">
+              <!-- Étape 1 -->
+              <div class="flex items-center gap-3.5 tracking-step" data-step="1">
+                <div class="step-icon w-7 h-7 rounded-full bg-[#0B132B] text-[#D9F94B] flex items-center justify-center shrink-0 z-10">
+                  <i data-lucide="check" class="w-4 h-4 stroke-[2.5]"></i>
+                </div>
+                <div class="flex-1 flex items-center justify-between gap-2">
+                  <p class="text-sm font-bold text-[#0B132B]">Commande reçue</p>
+                  <span class="live-step-badge hidden px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-extrabold tracking-wide">
+                    EN ATTENTE
+                  </span>
+                </div>
+              </div>
+
+              <!-- Étape 2 -->
+              <div class="flex items-center gap-3.5 tracking-step" data-step="2">
+                <div class="step-icon w-7 h-7 rounded-full bg-[#0B132B] text-[#D9F94B] flex items-center justify-center shrink-0 z-10 pulse-ring relative">
+                  <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                </div>
+                <div class="flex-1 flex items-center justify-between gap-2">
+                  <p class="text-sm font-bold text-[#0B132B]">En préparation</p>
+                  <span class="live-step-badge px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-extrabold tracking-wide">
+                    EN DIRECT
+                  </span>
+                </div>
+              </div>
+
+              <!-- Étape 3 -->
+              <div class="flex items-center gap-3.5 tracking-step opacity-45" data-step="3">
+                <div class="step-icon w-7 h-7 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center shrink-0 z-10">
+                  <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+                </div>
+                <div class="flex-1 flex items-center justify-between gap-2">
+                  <p class="text-sm font-bold text-slate-700">Prête à être servie</p>
+                  <span class="live-step-badge hidden px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold tracking-wide">
+                    EN DIRECT
+                  </span>
+                </div>
+              </div>
+
+              <!-- Étape 4 -->
+              <div class="flex items-center gap-3.5 tracking-step opacity-45" data-step="4">
+                <div class="step-icon w-7 h-7 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center shrink-0 z-10">
+                  <i data-lucide="utensils" class="w-3.5 h-3.5"></i>
+                </div>
+                <div class="flex-1 flex items-center justify-between gap-2">
+                  <p class="text-sm font-bold text-slate-700">Servie à table</p>
+                  <span class="live-step-badge hidden px-2 py-0.5 rounded-md bg-[#D9F94B] text-[#0B132B] text-[10px] font-extrabold tracking-wide">
+                    BON APPÉTIT
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lien rapide vers l'Espace Gérant pour piloter la commande -->
+            <div class="mt-3 text-center">
+              <button onclick="switchMainMode('manager')" class="text-[11px] font-semibold text-slate-500 hover:text-[#0B132B] bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 rounded-full transition">
+                👨‍🍳 Piloter cette commande depuis l'Espace Gérant →
+              </button>
+            </div>
+          </div>
+
+          <!-- Actions bas d'écran Suivi -->
+          <div class="grid grid-cols-2 gap-2.5 mt-5">
+            <button onclick="showClientStep('services')" class="py-3 px-3 rounded-2xl bg-[#F4F6FB] hover:bg-slate-200/70 text-[#0B132B] text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="concierge-bell" class="w-4 h-4"></i>
+              <span>Services <span class="current-table-text">Table 05</span></span>
+            </button>
+            <button onclick="showClientStep('bill')" class="py-3 px-3 rounded-2xl bg-[#0B132B] hover:bg-[#1E293B] text-[#D9F94B] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition">
+              <i data-lucide="receipt" class="w-4 h-4"></i>
+              <span>L'addition</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ÉTAPE CLIENT C : SERVICES RAPIDES À TABLE (4 gros boutons)      -->
+        <!-- =============================================================== -->
+        <div id="client-step-services" class="hidden flex-1 flex flex-col p-5 justify-between">
+          <div>
+            <button onclick="showClientStep('menu')" class="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#0B132B] mb-3">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Retour au menu
+            </button>
+
+            <h2 class="text-2xl font-extrabold text-[#0B132B] current-table-text">Table 05</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Que pouvons-nous faire pour vous ?</p>
+
+            <!-- Grille de 4 gros boutons interactifs -->
+            <div class="grid grid-cols-2 gap-3.5 mt-5">
+              <!-- 1. Appeler un serveur -->
+              <button onclick="callWaiter()" id="btn-call-waiter" class="bg-[#F4F6FB] hover:bg-[#D9F94B] text-[#0B132B] rounded-3xl p-5 text-left flex flex-col justify-between h-36 transition-all shadow-2xs group">
+                <div class="w-11 h-11 rounded-2xl bg-white text-[#0B132B] flex items-center justify-center shadow-xs group-hover:scale-105 transition">
+                  <i data-lucide="bell" class="w-5 h-5"></i>
+                </div>
+                <span class="font-display font-extrabold text-sm leading-snug">Appeler un serveur</span>
+              </button>
+
+              <!-- 2. Code Wi-Fi -->
+              <button onclick="toggleWifiCard()" id="btn-wifi" class="bg-[#F4F6FB] hover:bg-[#D9F94B] text-[#0B132B] rounded-3xl p-5 text-left flex flex-col justify-between h-36 transition-all shadow-2xs group">
+                <div class="w-11 h-11 rounded-2xl bg-white text-[#0B132B] flex items-center justify-center shadow-xs group-hover:scale-105 transition">
+                  <i data-lucide="wifi" class="w-5 h-5"></i>
+                </div>
+                <span class="font-display font-extrabold text-sm leading-snug">Code Wi-Fi</span>
+              </button>
+
+              <!-- 3. L'addition -->
+              <button onclick="showClientStep('bill')" class="bg-[#F4F6FB] hover:bg-[#D9F94B] text-[#0B132B] rounded-3xl p-5 text-left flex flex-col justify-between h-36 transition-all shadow-2xs group">
+                <div class="w-11 h-11 rounded-2xl bg-white text-[#0B132B] flex items-center justify-center shadow-xs group-hover:scale-105 transition">
+                  <i data-lucide="receipt" class="w-5 h-5"></i>
+                </div>
+                <span class="font-display font-extrabold text-sm leading-snug">L'addition</span>
+              </button>
+
+              <!-- 4. Laisser un avis -->
+              <button onclick="showClientStep('review')" class="bg-[#F4F6FB] hover:bg-[#D9F94B] text-[#0B132B] rounded-3xl p-5 text-left flex flex-col justify-between h-36 transition-all shadow-2xs group">
+                <div class="w-11 h-11 rounded-2xl bg-white text-[#0B132B] flex items-center justify-center shadow-xs group-hover:scale-105 transition">
+                  <i data-lucide="star" class="w-5 h-5"></i>
+                </div>
+                <span class="font-display font-extrabold text-sm leading-snug">Laisser un avis</span>
+              </button>
+            </div>
+
+            <!-- Carte Wi-Fi offert -->
+            <div id="wifi-card" class="hidden mt-4 bg-[#F4F6FB] border border-slate-200/80 rounded-3xl p-4 transition-all">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-500 mb-2">
+                <i data-lucide="wifi" class="w-4 h-4 text-[#0B132B]"></i>
+                <span>Wi-Fi offert</span>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-500">Réseau</span>
+                  <span class="font-extrabold text-[#0B132B]">LeComptoir_Invités</span>
+                </div>
+                <div class="flex items-center justify-between bg-white rounded-2xl px-3.5 py-2.5 border border-slate-200/70">
+                  <span id="wifi-password" class="font-mono font-extrabold text-sm text-[#0B132B]">comptoir2026</span>
+                  <button onclick="copyWifiPassword()" id="copy-wifi-btn" class="px-3 py-1 rounded-xl bg-[#0B132B] text-white text-xs font-bold flex items-center gap-1.5 hover:bg-[#1E293B] transition">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span id="copy-wifi-text">Copier</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button onclick="showClientStep('tracking')" class="w-full py-3 rounded-2xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition mt-4">
+            Voir le suivi de commande
+          </button>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ÉTAPE CLIENT D : L'ADDITION & PAIEMENT                          -->
+        <!-- =============================================================== -->
+        <div id="client-step-bill" class="hidden flex-1 flex flex-col p-5 justify-between">
+          <div>
+            <button onclick="showClientStep('services')" class="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#0B132B] mb-3">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Retour
+            </button>
+
+            <div class="flex items-center justify-between">
+              <h2 class="text-2xl font-extrabold text-[#0B132B]">L'addition</h2>
+              <span class="px-2.5 py-1 rounded-full bg-[#F4F6FB] text-xs font-bold text-[#0B132B] current-table-text">Table 05</span>
+            </div>
+
+            <!-- Détail ligne par ligne des commandes de la table -->
+            <div class="mt-4 bg-[#F4F6FB] rounded-3xl p-4 space-y-3">
+              <div id="bill-items-list" class="space-y-2.5 text-sm">
+                <!-- Généré dynamiquement -->
+              </div>
+              <div class="pt-3 border-t border-slate-200 flex items-center justify-between">
+                <span class="font-display font-extrabold text-base text-[#0B132B]">Total</span>
+                <span id="bill-total-amount" class="font-display font-extrabold text-xl text-[#0B132B]">19,00 €</span>
+              </div>
+            </div>
+
+            <!-- Choix du mode de paiement -->
+            <div id="payment-options-box" class="mt-6">
+              <p class="text-xs font-bold text-slate-500 mb-3">Comment souhaitez-vous payer ?</p>
+              <div class="space-y-2.5">
+                <button onclick="processPayment('online')" class="w-full bg-[#F4F6FB] hover:bg-[#D9F94B] border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between transition group">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white text-[#0B132B] flex items-center justify-center shadow-2xs">
+                      <i data-lucide="credit-card" class="w-5 h-5"></i>
+                    </div>
+                    <div class="text-left">
+                      <span class="block text-sm font-extrabold text-[#0B132B]">Payer en ligne</span>
+                      <span class="block text-[11px] text-slate-500">Apple Pay, Carte bancaire</span>
+                    </div>
+                  </div>
+                  <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-[#0B132B]"></i>
+                </button>
+
+                <button onclick="processPayment('counter')" class="w-full bg-[#F4F6FB] hover:bg-[#D9F94B] border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between transition group">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-white text-[#0B132B] flex items-center justify-center shadow-2xs">
+                      <i data-lucide="store" class="w-5 h-5"></i>
+                    </div>
+                    <div class="text-left">
+                      <span class="block text-sm font-extrabold text-[#0B132B]">Payer à la caisse</span>
+                      <span class="block text-[11px] text-slate-500">Espèces, Titres-restaurant, CB</span>
+                    </div>
+                  </div>
+                  <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 group-hover:text-[#0B132B]"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Écran Paiement Réussi -->
+            <div id="payment-success-box" class="hidden mt-6 bg-white border border-slate-100 rounded-3xl p-6 text-center shadow-card">
+              <div class="w-14 h-14 rounded-full bg-[#D9F94B] text-[#0B132B] flex items-center justify-center mx-auto shadow-lime">
+                <i data-lucide="check" class="w-7 h-7 stroke-[3]"></i>
+              </div>
+              <h3 id="payment-success-title" class="text-lg font-extrabold text-[#0B132B] mt-3">Paiement réussi</h3>
+              <p id="payment-success-sub" class="text-xs font-semibold text-slate-500 mt-1">19,00 € • Merci !</p>
+              <button onclick="showClientStep('review')" class="mt-4 w-full py-3 rounded-2xl bg-[#0B132B] text-[#D9F94B] text-xs font-extrabold hover:bg-[#1E293B] transition">
+                Continuer vers l'avis Google →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ÉTAPE CLIENT E : AVIS GOOGLE ("Comment était votre repas ?")    -->
+        <!-- =============================================================== -->
+        <div id="client-step-review" class="hidden flex-1 flex flex-col p-5 justify-between">
+          <div class="text-center">
+            <!-- Photo ronde du plat en haut -->
+            <div class="w-20 h-20 rounded-full mx-auto mt-2 p-1 bg-white shadow-md border border-slate-100 overflow-hidden">
+              <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80" alt="Smash burger Le Comptoir" class="w-full h-full object-cover rounded-full">
+            </div>
+
+            <h2 class="text-xl font-extrabold text-[#0B132B] mt-4">Comment était votre repas ?</h2>
+
+            <!-- 5 Étoiles interactives -->
+            <div class="flex items-center justify-center gap-2 mt-4" id="star-rating-container">
+              <button onclick="setStarRating(1)" class="star-btn p-1 transition hover:scale-110" data-star="1">
+                <i data-lucide="star" class="w-8 h-8 fill-amber-400 text-amber-400"></i>
+              </button>
+              <button onclick="setStarRating(2)" class="star-btn p-1 transition hover:scale-110" data-star="2">
+                <i data-lucide="star" class="w-8 h-8 fill-amber-400 text-amber-400"></i>
+              </button>
+              <button onclick="setStarRating(3)" class="star-btn p-1 transition hover:scale-110" data-star="3">
+                <i data-lucide="star" class="w-8 h-8 fill-amber-400 text-amber-400"></i>
+              </button>
+              <button onclick="setStarRating(4)" class="star-btn p-1 transition hover:scale-110" data-star="4">
+                <i data-lucide="star" class="w-8 h-8 fill-amber-400 text-amber-400"></i>
+              </button>
+              <button onclick="setStarRating(5)" class="star-btn p-1 transition hover:scale-110" data-star="5">
+                <i data-lucide="star" class="w-8 h-8 fill-amber-400 text-amber-400"></i>
+              </button>
+            </div>
+
+            <!-- Badge dynamique ("Excellent" à 5 étoiles) -->
+            <div class="mt-2">
+              <span id="rating-label-badge" class="inline-block px-3 py-1 rounded-full bg-[#0B132B] text-[#D9F94B] text-xs font-extrabold">
+                Excellent
+              </span>
+            </div>
+
+            <!-- Tags sélectionnables -->
+            <div class="flex flex-wrap items-center justify-center gap-2 mt-5" id="review-tags">
+              <button onclick="toggleReviewTag(this)" class="review-tag active px-3.5 py-2 rounded-full text-xs font-bold bg-[#0B132B] text-white transition">
+                Plats délicieux
+              </button>
+              <button onclick="toggleReviewTag(this)" class="review-tag active px-3.5 py-2 rounded-full text-xs font-bold bg-[#0B132B] text-white transition">
+                Service rapide
+              </button>
+              <button onclick="toggleReviewTag(this)" class="review-tag px-3.5 py-2 rounded-full text-xs font-bold bg-[#F4F6FB] text-[#0B132B] hover:bg-slate-200/70 transition">
+                Cadre agréable
+              </button>
+            </div>
+
+            <!-- Commentaire optionnel -->
+            <textarea id="review-comment" rows="2" placeholder="Un petit mot pour l'équipe ? (optionnel)" class="mt-4 w-full bg-[#F4F6FB] border border-slate-200/80 rounded-2xl p-3 text-xs text-[#0B132B] placeholder:text-slate-400 focus:outline-none focus:border-[#0B132B] resize-none"></textarea>
+
+            <!-- Confirmation Avis Publié -->
+            <div id="review-published-box" class="hidden mt-4 bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-left flex items-start gap-2.5">
+              <div class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                <i data-lucide="check" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <p class="text-xs font-extrabold text-emerald-900">Avis Google publié !</p>
+                <p id="review-summary-text" class="text-[11px] text-emerald-700 mt-0.5">★★★★★ • Plats délicieux, Service rapide</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 mt-4">
+            <button onclick="publishGoogleReview()" id="publish-review-btn" class="w-full py-3.5 px-4 rounded-2xl bg-[#0B132B] hover:bg-[#1E293B] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg transition">
+              <i data-lucide="star" class="w-4 h-4 fill-[#D9F94B] text-[#D9F94B]"></i>
+              <span>Publier mon avis sur Google</span>
+            </button>
+            <button onclick="resetClientJourney()" class="w-full py-2 text-[11px] font-bold text-slate-400 hover:text-[#0B132B] transition">
+              Nouvelle commande à table
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VUE 3 : ESPACE GÉRANT (Synchronisé en temps réel avec le client)    -->
+    <!-- =================================================================== -->
+    <section id="view-manager" class="hidden w-full max-w-3xl">
+      <div class="bg-[#0B132B] text-white rounded-[32px] p-5 sm:p-7 shadow-2xl border border-white/10 relative overflow-hidden">
+
+        <!-- Toast Synchronisation 2 secondes -->
+        <div id="manager-sync-toast" class="hidden fixed bottom-6 right-6 z-50 bg-[#0F172A] border border-[#D9F94B]/40 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full bg-[#D9F94B] text-[#0B132B] text-xs font-extrabold flex items-center gap-1">
+            ⚡ 2 secondes
+          </span>
+          <div class="text-xs">
+            <p class="font-bold text-white">Site mis à jour instantanément</p>
+            <p class="text-slate-400 text-[11px]">Visible sur toutes les tables</p>
+          </div>
+        </div>
+
+        <!-- En-tête Espace Gérant -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">ESPACE GÉRANT</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Synchro temps réel
+              </span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">Le Comptoir</h1>
+          </div>
+          <button onclick="switchMainMode('client')" class="px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-bold text-[#D9F94B] flex items-center gap-1.5 transition">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>Voir le rendu client</span>
+          </button>
+        </div>
+
+        <!-- 3 KPIs en temps réel -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mt-6">
+          <div class="bg-[#D9F94B] text-[#0B132B] rounded-2xl p-3.5 sm:p-4 shadow-lime">
+            <span id="kpi-orders" class="font-display font-extrabold text-2xl sm:text-3xl block leading-none">48</span>
+            <span class="text-xs font-bold mt-1.5 block opacity-85">Commandes</span>
+          </div>
+          <div class="bg-white/10 rounded-2xl p-3.5 sm:p-4 border border-white/5">
+            <span id="kpi-tables" class="font-display font-extrabold text-2xl sm:text-3xl text-white block leading-none">12</span>
+            <span class="text-xs font-medium text-slate-300 mt-1.5 block">Tables actives</span>
+          </div>
+          <div class="bg-white/10 rounded-2xl p-3.5 sm:p-4 border border-white/5">
+            <span id="kpi-revenue" class="font-display font-extrabold text-xl sm:text-3xl text-white block leading-none">1284 €</span>
+            <span class="text-xs font-medium text-slate-300 mt-1.5 block">Aujourd'hui</span>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 1 : ALERTES SERVICE EN SALLE (Serveur & Addition)       -->
+        <!-- =============================================================== -->
+        <div id="manager-alerts-section" class="mt-7">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">ALERTES SERVICE EN SALLE</h2>
+              <span id="alerts-count-badge" class="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-extrabold">0</span>
+            </div>
+            <span class="text-[11px] text-slate-400">Appels serveur & demandes d'addition</span>
+          </div>
+
+          <div id="manager-alerts-list" class="space-y-2">
+            <!-- Généré dynamiquement par JS -->
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 2 : COMMANDES EN DIRECT (Kitchen Display System / KDS)  -->
+        <!-- =============================================================== -->
+        <div class="mt-7 pt-6 border-t border-white/10">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">COMMANDES EN DIRECT</h2>
+                <span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[10px] font-extrabold">CUISINE & SALLE</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">Faites avancer le statut d'un ticket pour mettre à jour le suivi client en direct</p>
+            </div>
+          </div>
+
+          <!-- Filtres par statut avec compteurs dynamiques -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-3" id="order-status-filters">
+            <!-- Généré dynamiquement par JS -->
+          </div>
+
+          <!-- Grille des tickets de commandes en direct -->
+          <div id="manager-orders-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <!-- Généré dynamiquement par JS -->
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- SECTION 3 : MENU EN LIGNE & AJOUT DE PLATS                      -->
+        <!-- =============================================================== -->
+        <div class="mt-7 pt-6 border-t border-white/10">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3.5">
+            <div>
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">MENU EN LIGNE</h2>
+              <span class="text-[11px] text-slate-400">Modifiez un prix, la disponibilité ou ajoutez un plat</span>
+            </div>
+            <!-- Bouton + Ajouter un plat -->
+            <button onclick="toggleAddMenuPanel()" id="btn-open-add-menu" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-[#D9F94B] hover:brightness-95 text-[#0B132B] text-xs font-extrabold shadow-lime transition active:scale-95">
+              <i data-lucide="plus" class="w-4 h-4 stroke-[3]"></i>
+              <span>Ajouter un plat</span>
+            </button>
+          </div>
+
+          <!-- Formulaire dépliable pour ajouter un nouveau plat / menu -->
+          <div id="add-menu-panel" class="hidden mb-4 bg-[#0F172A] border border-[#D9F94B]/40 rounded-3xl p-4 sm:p-5 shadow-xl transition-all">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-xl bg-[#D9F94B] text-[#0B132B] flex items-center justify-center">
+                  <i data-lucide="utensils-crossed" class="w-4 h-4"></i>
+                </span>
+                <h3 class="font-display font-extrabold text-sm text-white">Nouveau plat au menu</h3>
+              </div>
+              <button onclick="toggleAddMenuPanel(false)" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <form id="add-menu-form" onsubmit="handleCreateMenuItem(event)" class="space-y-3.5">
+              <!-- Ligne 1 : Nom + Prix -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Nom du plat / boisson *</label>
+                  <input type="text" id="new-item-name" required placeholder="Ex : Tartare de bœuf au couteau" class="w-full bg-[#0B132B] border border-white/15 focus:border-[#D9F94B] rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Prix (€) *</label>
+                  <input type="number" id="new-item-price" required step="0.10" min="0.50" placeholder="16.50" class="w-full bg-[#0B132B] border border-white/15 focus:border-[#D9F94B] rounded-xl px-3.5 py-2 text-xs font-extrabold text-[#D9F94B] placeholder:text-slate-500 focus:outline-none">
+                </div>
+              </div>
+
+              <!-- Ligne 2 : Catégorie + Statut -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Catégorie</label>
+                  <select id="new-item-category" class="w-full bg-[#0B132B] border border-white/15 focus:border-[#D9F94B] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none">
+                    <option value="Plats">Plats</option>
+                    <option value="Boissons">Boissons</option>
+                    <option value="Desserts">Desserts</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Disponibilité</label>
+                  <select id="new-item-available" class="w-full bg-[#0B132B] border border-white/15 focus:border-[#D9F94B] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none">
+                    <option value="true">Disponible immédiatement</option>
+                    <option value="false">Épuisé (masqué côté client)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Ligne 3 : Description -->
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1">Description appétissante *</label>
+                <input type="text" id="new-item-desc" required placeholder="Ex : Frites maison, câpres, parmesan affiné 24 mois" class="w-full bg-[#0B132B] border border-white/15 focus:border-[#D9F94B] rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none">
+              </div>
+
+              <!-- Ligne 4 : Allergènes (Multi-sélection) -->
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Allergènes présents</label>
+                <div class="flex flex-wrap gap-1.5" id="new-item-allergens">
+                  <button type="button" onclick="toggleFormAllergen(this)" data-allergen="Gluten" class="allergen-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-slate-300 border border-white/10 transition">Gluten</button>
+                  <button type="button" onclick="toggleFormAllergen(this)" data-allergen="Lait" class="allergen-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-slate-300 border border-white/10 transition">Lait</button>
+                  <button type="button" onclick="toggleFormAllergen(this)" data-allergen="Poisson" class="allergen-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-slate-300 border border-white/10 transition">Poisson</button>
+                  <button type="button" onclick="toggleFormAllergen(this)" data-allergen="Soja" class="allergen-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-slate-300 border border-white/10 transition">Soja</button>
+                  <button type="button" onclick="toggleFormAllergen(this)" data-allergen="Œufs" class="allergen-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-slate-300 border border-white/10 transition">Œufs</button>
+                  <button type="button" onclick="toggleFormAllergen(this)" data-allergen="Fruits à coque" class="allergen-pill px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 text-slate-300 border border-white/10 transition">Fruits à coque</button>
+                </div>
+              </div>
+
+              <!-- Ligne 5 : Sélection visuel prédéfini ou URL personnalisée -->
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1.5">Visuel du plat (choisir parmi 5 photos ou coller une URL)</label>
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="preset-images-row">
+                  <!-- Généré par JS -->
+                </div>
+                <div class="mt-2 flex items-center gap-2.5">
+                  <img id="new-item-preview" src="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=300&q=80" alt="Aperçu" class="w-10 h-10 rounded-xl object-cover border border-white/20 shrink-0">
+                  <input type="url" id="new-item-image" value="https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=300&q=80" oninput="updateNewImagePreview(this.value)" placeholder="https://..." class="flex-1 bg-[#0B132B] border border-white/15 focus:border-[#D9F94B] rounded-xl px-3 py-2 text-[11px] text-slate-300 focus:outline-none">
+                </div>
+              </div>
+
+              <!-- Boutons d'action formulaire -->
+              <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+                <button type="button" onclick="toggleAddMenuPanel(false)" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-slate-300 transition">
+                  Annuler
+                </button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#D9F94B] hover:brightness-95 text-[#0B132B] text-xs font-extrabold flex items-center gap-1.5 shadow-lime transition">
+                  <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+                  <span>Publier sur le menu</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="manager-menu-list" class="space-y-2.5">
+            <!-- Généré dynamiquement par JS -->
+          </div>
+        </div>
+
+        <!-- Dernier avis Google reçu en direct -->
+        <div id="manager-latest-review" class="mt-6 bg-white/5 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+              <i data-lucide="star" class="w-5 h-5 fill-amber-400"></i>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-white">Dernier avis Google • <span id="mgr-review-table">Table 05</span></p>
+              <p id="mgr-review-details" class="text-[11px] text-slate-300 mt-0.5">★★★★★ • Plats délicieux, Service rapide</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 shrink-0">En direct</span>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // DONNÉES INITIALES ("Le Comptoir")
+    // =========================================================================
+    const DEFAULT_MENU = [
+      {
+        id: 'smash-burger',
+        name: 'Smash burger',
+        shortToast: 'burger',
+        description: 'Steak smashé, cheddar, sauce maison',
+        price: 14.50,
+        category: 'Plats',
+        allergens: ['Gluten', 'Lait'],
+        available: true,
+        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80'
+      },
+      {
+        id: 'margherita',
+        name: 'Margherita',
+        shortToast: 'pizza',
+        description: 'Tomate, mozzarella, basilic',
+        price: 12.00,
+        category: 'Plats',
+        allergens: ['Gluten', 'Lait'],
+        available: true,
+        image: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=300&q=80'
+      },
+      {
+        id: 'poke-saumon',
+        name: 'Poke saumon',
+        shortToast: 'poke',
+        description: 'Saumon frais, riz, avocat, edamame',
+        price: 13.50,
+        category: 'Plats',
+        allergens: ['Poisson', 'Soja'],
+        available: true,
+        image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80'
+      },
+      {
+        id: 'citronnade-menthe',
+        name: 'Citronnade menthe',
+        shortToast: 'boisson',
+        description: 'Maison, pressée minute',
+        price: 4.50,
+        category: 'Boissons',
+        allergens: [],
+        available: true,
+        image: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=300&q=80'
+      },
+      {
+        id: 'tiramisu',
+        name: 'Tiramisu',
+        shortToast: 'dessert',
+        description: 'Recette traditionnelle au cacao',
+        price: 6.50,
+        category: 'Desserts',
+        allergens: ['Gluten', 'Lait', 'Œufs'],
+        available: true,
+        image: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=300&q=80'
+      }
+    ];
+
+    const STORAGE_KEY = 'le_comptoir_state_v3';
+
+    const INITIAL_ORDERS = [
+      {
+        id: 128,
+        table: '05',
+        createdAt: Date.now() - 4 * 60 * 1000,
+        items: [
+          { id: 'smash-burger', name: 'Smash burger', price: 14.50, qty: 1 },
+          { id: 'citronnade-menthe', name: 'Citronnade menthe', price: 4.50, qty: 1 }
+        ],
+        note: '',
+        total: 19.00,
+        step: 2, // 1: Nouvelle, 2: En préparation, 3: Prête, 4: Servie
+        paymentStatus: 'À régler',
+        isNew: false
+      },
+      {
+        id: 127,
+        table: '02',
+        createdAt: Date.now() - 11 * 60 * 1000,
+        items: [
+          { id: 'margherita', name: 'Margherita', price: 12.00, qty: 2 },
+          { id: 'tiramisu', name: 'Tiramisu', price: 6.50, qty: 1 }
+        ],
+        note: 'Basilic frais en supplément',
+        total: 30.50,
+        step: 3,
+        paymentStatus: 'Payé en ligne',
+        isNew: false
+      }
+    ];
+
+    // État global de l'application
+    const state = {
+      mainMode: 'client', // 'client' | 'tables' | 'manager'
+      clientStep: 'menu', // 'menu' | 'tracking' | 'services' | 'bill' | 'review'
+      selectedTable: '05',
+      selectedCategory: 'Tout',
+      searchQuery: '',
+      managerOrderFilter: 'all', // 'all' | '1' | '2' | '3' | '4'
+      menu: JSON.parse(JSON.stringify(DEFAULT_MENU)),
+      cart: {}, // { itemId: quantity }
+      orders: JSON.parse(JSON.stringify(INITIAL_ORDERS)),
+      activeOrderId: 128,
+      serviceAlerts: [
+        {
+          id: 'alert-demo-1',
+          table: '03',
+          type: 'waiter',
+          message: 'Table 03 demande un serveur',
+          createdAt: Date.now() - 2 * 60 * 1000
+        }
+      ],
+      kpis: {
+        orders: 48,
+        tables: 12,
+        revenue: 1284
+      },
+      rating: 5,
+      selectedTags: ['Plats délicieux', 'Service rapide'],
+      latestReview: {
+        table: '05',
+        summary: '★★★★★ • Plats délicieux, Service rapide'
+      }
+    };
+
+    // =========================================================================
+    // PERSISTANCE & SYNCHRONISATION INTER-ONGLETS VIA LOCALSTORAGE
+    // =========================================================================
+    function persistSharedState() {
+      try {
+        const sharedPayload = {
+          menu: state.menu,
+          orders: state.orders,
+          activeOrderId: state.activeOrderId,
+          serviceAlerts: state.serviceAlerts,
+          kpis: state.kpis,
+          latestReview: state.latestReview
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedPayload));
+      } catch (e) {
+        // Ignorer si localStorage bloqué
+      }
+      updateManagerNavBadge();
+    }
+
+    function loadSharedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.menu) state.menu = parsed.menu;
+        if (parsed.orders) state.orders = parsed.orders;
+        if (parsed.activeOrderId) state.activeOrderId = parsed.activeOrderId;
+        if (parsed.serviceAlerts) state.serviceAlerts = parsed.serviceAlerts;
+        if (parsed.kpis) state.kpis = parsed.kpis;
+        if (parsed.latestReview) state.latestReview = parsed.latestReview;
+      } catch (e) {
+        // Ignorer erreur JSON
+      }
+    }
+
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY && event.newValue) {
+        loadSharedState();
+        updateManagerNavBadge();
+        if (state.mainMode === 'manager') renderManagerView();
+        if (state.mainMode === 'client') {
+          renderClientMenu();
+          updateCartBar();
+          if (state.clientStep === 'tracking') updateTrackingUI();
+          if (state.clientStep === 'bill') renderBill();
+        }
+      }
+    });
+
+    // =========================================================================
+    // FONCTIONS UTILITAIRES
+    // =========================================================================
+    function getClientActiveOrder() {
+      const tableOrders = state.orders.filter(o => o.table === state.selectedTable);
+      if (tableOrders.length > 0) return tableOrders[0];
+      return state.orders.find(o => o.id === state.activeOrderId) || state.orders[0];
+    }
+
+    function formatPrice(val) {
+      return val.toFixed(2).replace('.', ',') + ' €';
+    }
+
+    function formatElapsedTime(timestamp) {
+      const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+      if (diffSec < 60) return "À l'instant";
+      const mins = Math.floor(diffSec / 60);
+      return `Il y a ${mins} min`;
+    }
+
+    function formatClockTime(timestamp) {
+      const d = new Date(timestamp);
+      return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function updateManagerNavBadge() {
+      const badge = document.getElementById('nav-manager-badge');
+      if (!badge) return;
+      const pendingOrdersCount = state.orders.filter(o => o.step === 1 || o.isNew).length;
+      const alertsCount = state.serviceAlerts.length;
+      const totalAttention = pendingOrdersCount + alertsCount;
+
+      if (totalAttention > 0) {
+        badge.textContent = totalAttention;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // BASCULEMENT ENTRE LES 3 VUES PRINCIPALES
+    // =========================================================================
+    function switchMainMode(mode) {
+      state.mainMode = mode;
+
+      document.getElementById('view-client').classList.toggle('hidden', mode !== 'client');
+      document.getElementById('view-tables').classList.toggle('hidden', mode !== 'tables');
+      document.getElementById('view-manager').classList.toggle('hidden', mode !== 'manager');
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.remove('bg-[#D9F94B]', 'text-[#0B132B]', 'shadow-sm');
+        btn.classList.add('text-slate-300');
+      });
+      const activeBtn = document.getElementById(`nav-${mode}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-[#D9F94B]', 'text-[#0B132B]', 'shadow-sm');
+        activeBtn.classList.remove('text-slate-300');
+      }
+
+      if (mode === 'client') {
+        renderClientMenu();
+        updateCartBar();
+        if (state.clientStep === 'tracking') updateTrackingUI();
+        if (state.clientStep === 'bill') renderBill();
+      } else if (mode === 'tables') {
+        renderTablesGrid();
+      } else if (mode === 'manager') {
+        renderManagerView();
+      }
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // VUE TABLES & QR CODE (Tables 01 à 06 + Animation scan laser)
+    // =========================================================================
+    function renderTablesGrid() {
+      const grid = document.getElementById('tables-grid');
+      if (!grid) return;
+      const tables = ['01', '02', '03', '04', '05', '06'];
+
+      grid.innerHTML = tables.map(num => {
+        const isSelected = state.selectedTable === num;
+        return `
+          <button onclick="scanTableQR('${num}')" class="group bg-white rounded-3xl p-4 sm:p-5 border-2 ${isSelected ? 'border-[#0B132B] shadow-lg' : 'border-transparent shadow-card hover:border-slate-300'} transition-all text-center flex flex-col items-center">
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold mb-3 transition ${isSelected ? 'bg-[#D9F94B] text-[#0B132B] shadow-lime' : 'bg-[#F4F6FB] text-[#0B132B] group-hover:bg-[#D9F94B]'}">
+              Table ${num}
+            </span>
+
+            <!-- Illustration table bleu nuit avec 4 assiettes blanches + QR central -->
+            <div class="relative w-full aspect-[4/3] bg-[#0B132B] rounded-2xl p-3 flex items-center justify-center shadow-inner">
+              <span class="absolute top-2.5 left-2.5 w-4 h-4 rounded-full bg-white/95"></span>
+              <span class="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-white/95"></span>
+              <span class="absolute bottom-2.5 left-2.5 w-4 h-4 rounded-full bg-white/95"></span>
+              <span class="absolute bottom-2.5 right-2.5 w-4 h-4 rounded-full bg-white/95"></span>
+
+              <div class="bg-white rounded-xl p-2 flex flex-col items-center shadow-md group-hover:scale-105 transition">
+                <i data-lucide="qr-code" class="w-8 h-8 text-[#0B132B]"></i>
+                <span class="text-[8px] font-extrabold tracking-tight text-[#0B132B] mt-0.5">TABLE ${num}</span>
+              </div>
+            </div>
+
+            <span class="text-[11px] font-semibold text-slate-500 mt-3 group-hover:text-[#0B132B] flex items-center gap-1">
+              <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Scanner le QR
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function scanTableQR(tableNum) {
+      const overlay = document.getElementById('qr-scanner-overlay');
+      document.getElementById('scanning-table-label').textContent = `TABLE ${tableNum}`;
+      document.getElementById('scanning-url').textContent = `lecomptoir.fr/menu?table=${tableNum}`;
+      overlay.classList.remove('hidden');
+
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        state.selectedTable = tableNum;
+        updateTableLabels();
+        showClientStep('menu');
+        switchMainMode('client');
+      }, 950);
+    }
+
+    function updateTableLabels() {
+      document.querySelectorAll('.current-table-text').forEach(el => {
+        el.textContent = `Table ${state.selectedTable}`;
+      });
+    }
+
+    // =========================================================================
+    // VUE CLIENT : NAVIGATION ENTRE ÉTAPES
+    // =========================================================================
+    function showClientStep(step) {
+      state.clientStep = step;
+      const steps = ['menu', 'tracking', 'services', 'bill', 'review'];
+      steps.forEach(s => {
+        document.getElementById(`client-step-${s}`).classList.toggle('hidden', s !== step);
+      });
+
+      const currentOrder = getClientActiveOrder();
+      const urlMap = {
+        menu: `lecomptoir.fr/menu`,
+        tracking: `lecomptoir.fr/commande/${currentOrder ? currentOrder.id : 128}`,
+        services: `lecomptoir.fr/table-${state.selectedTable}`,
+        bill: `lecomptoir.fr/addition`,
+        review: `lecomptoir.fr/avis-google`
+      };
+      document.getElementById('browser-url').textContent = urlMap[step] || 'lecomptoir.fr/menu';
+
+      updateCartBar();
+      if (step === 'tracking') updateTrackingUI();
+      if (step === 'bill') renderBill();
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // VUE CLIENT : MENU DIGITAL, RECHERCHE, CATÉGORIES & PANIER
+    // =========================================================================
+    function setCategory(cat) {
+      state.selectedCategory = cat;
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        const isActive = btn.dataset.cat === cat;
+        btn.className = isActive
+          ? 'cat-btn px-4 py-2 rounded-full text-xs font-bold bg-[#0B132B] text-white transition shrink-0'
+          : 'cat-btn px-4 py-2 rounded-full text-xs font-bold bg-[#F4F6FB] text-slate-600 hover:bg-slate-200/70 transition shrink-0';
+      });
+      renderClientMenu();
+    }
+
+    function setSearchQuery(query) {
+      state.searchQuery = query.trim().toLowerCase();
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', state.searchQuery.length === 0);
+      }
+      renderClientMenu();
+    }
+
+    function clearSearchQuery() {
+      const input = document.getElementById('client-search-input');
+      if (input) input.value = '';
+      setSearchQuery('');
+    }
+
+    function getAllergenBadgeStyle(allergen) {
+      const map = {
+        'Gluten': 'bg-amber-50 text-amber-800 border-amber-200',
+        'Lait': 'bg-sky-50 text-sky-800 border-sky-200',
+        'Poisson': 'bg-indigo-50 text-indigo-800 border-indigo-200',
+        'Soja': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        'Œufs': 'bg-orange-50 text-orange-800 border-orange-200',
+        'Fruits à coque': 'bg-rose-50 text-rose-800 border-rose-200'
+      };
+      return map[allergen] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    function renderClientMenu() {
+      const list = document.getElementById('menu-items-list');
+      if (!list) return;
+
+      const filtered = state.menu.filter(item => {
+        const matchCat = state.selectedCategory === 'Tout' || item.category === state.selectedCategory;
+        const matchSearch = !state.searchQuery ||
+          item.name.toLowerCase().includes(state.searchQuery) ||
+          item.description.toLowerCase().includes(state.searchQuery);
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `
+          <div class="bg-[#F4F6FB] rounded-3xl p-8 text-center">
+            <p class="text-xs font-bold text-[#0B132B]">Aucun plat ne correspond à votre recherche</p>
+            <button onclick="clearSearchQuery(); setCategory('Tout');" class="mt-2.5 px-3.5 py-1.5 rounded-full bg-[#0B132B] text-[#D9F94B] text-[11px] font-bold">
+              Afficher toute la carte
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => {
+        const qty = state.cart[item.id] || 0;
+        const isOut = !item.available;
+
+        return `
+          <div class="bg-white border ${qty > 0 ? 'border-[#0B132B] shadow-md' : 'border-slate-100 shadow-card'} rounded-3xl p-3 flex items-center gap-3.5 transition ${isOut ? 'opacity-60' : ''}">
+            <div class="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 bg-slate-100">
+              <img src="${item.image}" alt="${item.name}" onerror="this.src='https://placehold.co/160x160/0B132B/D9F94B?text=Plat'" class="w-full h-full object-cover ${isOut ? 'grayscale' : ''}">
+              ${item.isCustom && !isOut ? '<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#D9F94B] text-[#0B132B] text-[9px] font-extrabold shadow-xs">Nouveau</span>' : ''}
+              ${isOut ? '<span class="absolute inset-0 bg-[#0B132B]/75 text-white text-[10px] font-extrabold flex items-center justify-center uppercase tracking-wider">Épuisé</span>' : ''}
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-display font-extrabold text-sm text-[#0B132B] leading-tight">${item.name}</h3>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-snug">${item.description}</p>
+
+              <!-- Badges Allergènes -->
+              ${item.allergens && item.allergens.length > 0 ? `
+                <div class="flex flex-wrap gap-1 mt-1.5">
+                  ${item.allergens.map(al => `
+                    <span class="px-1.5 py-0.2 rounded-md border text-[9px] font-bold ${getAllergenBadgeStyle(al)}">${al}</span>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <div class="flex items-center justify-between mt-2">
+                <span class="font-display font-extrabold text-sm text-[#0B132B]">${formatPrice(item.price)}</span>
+
+                ${isOut ? `
+                  <span class="text-[11px] font-bold text-rose-500">Indisponible</span>
+                ` : qty === 0 ? `
+                  <button onclick="addToCart('${item.id}')" aria-label="Ajouter ${item.name}" class="w-8 h-8 rounded-full bg-[#0B132B] hover:bg-[#1E293B] text-white flex items-center justify-center shadow-sm transition active:scale-90">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                  </button>
+                ` : `
+                  <div class="flex items-center gap-1.5 bg-[#F4F6FB] rounded-full p-0.5 border border-slate-200">
+                    <button onclick="updateCartQty('${item.id}', -1)" aria-label="Retirer un ${item.name}" class="w-7 h-7 rounded-full bg-white text-[#0B132B] flex items-center justify-center text-xs font-extrabold shadow-2xs hover:bg-slate-100">
+                      −
+                    </button>
+                    <span class="w-6 text-center text-xs font-extrabold bg-[#D9F94B] text-[#0B132B] rounded-full py-0.5">${qty}</span>
+                    <button onclick="addToCart('${item.id}')" aria-label="Ajouter un ${item.name}" class="w-7 h-7 rounded-full bg-[#0B132B] text-white flex items-center justify-center text-xs font-extrabold hover:bg-[#1E293B]">
+                      +
+                    </button>
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function showClientToast(label) {
+      const container = document.getElementById('client-toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = 'bg-[#0B132B] text-white px-3.5 py-2 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-extrabold border border-white/10 transform transition-all duration-300';
+      toast.innerHTML = `
+        <span class="w-5 h-5 rounded-full bg-[#D9F94B] text-[#0B132B] flex items-center justify-center text-[11px]">✓</span>
+        <span>+1 ${label}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 1700);
+    }
+
+    function addToCart(itemId) {
+      const item = state.menu.find(m => m.id === itemId);
+      if (!item || !item.available) return;
+
+      state.cart[itemId] = (state.cart[itemId] || 0) + 1;
+      showClientToast(item.shortToast || item.name.toLowerCase());
+      renderClientMenu();
+      updateCartBar();
+    }
+
+    function updateCartQty(itemId, delta) {
+      const current = state.cart[itemId] || 0;
+      const next = current + delta;
+      if (next <= 0) {
+        delete state.cart[itemId];
+      } else {
+        state.cart[itemId] = next;
+      }
+      renderClientMenu();
+      updateCartBar();
+      if (!document.getElementById('cart-drawer-overlay').classList.contains('hidden')) {
+        renderCartDrawer();
+      }
+    }
+
+    function getCartTotals() {
+      let count = 0;
+      let total = 0;
+      Object.entries(state.cart).forEach(([id, qty]) => {
+        const item = state.menu.find(m => m.id === id);
+        if (item && item.available && qty > 0) {
+          count += qty;
+          total += item.price * qty;
+        }
+      });
+      return { count, total };
+    }
+
+    function updateCartBar() {
+      const bar = document.getElementById('floating-cart-bar');
+      if (!bar) return;
+
+      const { count, total } = getCartTotals();
+
+      if (count > 0 && state.clientStep === 'menu') {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-count-label').textContent = `${count} article${count > 1 ? 's' : ''}`;
+        document.getElementById('cart-total-btn').textContent = `Commander • ${formatPrice(total)}`;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function openCartDrawer() {
+      renderCartDrawer();
+      document.getElementById('cart-drawer-overlay').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCartDrawer() {
+      document.getElementById('cart-drawer-overlay').classList.add('hidden');
+    }
+
+    function renderCartDrawer() {
+      const container = document.getElementById('cart-drawer-items');
+      const { count, total } = getCartTotals();
+
+      if (count === 0) {
+        closeCartDrawer();
+        return;
+      }
+
+      container.innerHTML = Object.entries(state.cart).map(([id, qty]) => {
+        const item = state.menu.find(m => m.id === id);
+        if (!item || !item.available || qty <= 0) return '';
+        return `
+          <div class="flex items-center justify-between gap-3 bg-[#F4F6FB] rounded-2xl p-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${item.image}" alt="${item.name}" class="w-11 h-11 rounded-xl object-cover shrink-0">
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-[#0B132B] truncate">${item.name}</p>
+                <p class="text-[11px] font-bold text-slate-500">${formatPrice(item.price * qty)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 bg-white rounded-full p-0.5 border border-slate-200 shrink-0">
+              <button onclick="updateCartQty('${item.id}', -1)" class="w-6 h-6 rounded-full bg-[#F4F6FB] text-[#0B132B] flex items-center justify-center text-xs font-extrabold">−</button>
+              <span class="w-5 text-center text-xs font-extrabold text-[#0B132B]">${qty}</span>
+              <button onclick="updateCartQty('${item.id}', 1)" class="w-6 h-6 rounded-full bg-[#0B132B] text-white flex items-center justify-center text-xs font-extrabold">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cart-drawer-total').textContent = formatPrice(total);
+    }
+
+    // =========================================================================
+    // VALIDATION DE LA COMMANDE & SUIVI EN DIRECT
+    // =========================================================================
+    function placeOrder() {
+      const orderedItems = [];
+      let total = 0;
+
+      Object.entries(state.cart).forEach(([id, qty]) => {
+        const item = state.menu.find(m => m.id === id);
+        if (item && item.available && qty > 0) {
+          orderedItems.push({ id: item.id, name: item.name, price: item.price, qty });
+          total += item.price * qty;
+        }
+      });
+
+      if (orderedItems.length === 0) return;
+
+      const noteInput = document.getElementById('cart-kitchen-note');
+      const note = noteInput ? noteInput.value.trim() : '';
+
+      const maxId = state.orders.reduce((max, o) => Math.max(max, o.id), 127);
+      const newOrder = {
+        id: maxId + 1,
+        table: state.selectedTable,
+        createdAt: Date.now(),
+        items: orderedItems,
+        note,
+        total,
+        step: 1, // 1: Commande reçue
+        paymentStatus: 'À régler',
+        isNew: true
+      };
+
+      state.orders.unshift(newOrder);
+      state.activeOrderId = newOrder.id;
+
+      // Mise à jour des KPIs Gérant en direct
+      state.kpis.orders += 1;
+      state.kpis.revenue = Math.round(state.kpis.revenue + total);
+
+      state.cart = {};
+      if (noteInput) noteInput.value = '';
+      closeCartDrawer();
+      persistSharedState();
+
+      showClientStep('tracking');
+    }
+
+    function updateTrackingUI() {
+      const order = getClientActiveOrder();
+      if (!order) return;
+
+      document.getElementById('order-meta-subtitle').textContent =
+        `N°${order.id} • Table ${order.table} • ${formatPrice(order.total)}`;
+
+      const etaMap = {
+        1: 'Commande transmise à la cuisine',
+        2: 'En cours de préparation (15–20 min)',
+        3: 'Votre commande est prête au passe !',
+        4: 'Commande servie à table • Bon appétit'
+      };
+      const etaEl = document.getElementById('tracking-eta-text');
+      if (etaEl) etaEl.textContent = etaMap[order.step] || 'Prête dans 15–20 min';
+
+      const currentStep = order.step;
+      document.querySelectorAll('.tracking-step').forEach(el => {
+        const stepNum = parseInt(el.dataset.step, 10);
+        const iconBox = el.querySelector('.step-icon');
+        const liveBadge = el.querySelector('.live-step-badge');
+
+        if (stepNum <= currentStep) {
+          el.classList.remove('opacity-45');
+          iconBox.className = `step-icon w-7 h-7 rounded-full bg-[#0B132B] text-[#D9F94B] flex items-center justify-center shrink-0 z-10 ${stepNum === currentStep && stepNum < 4 ? 'pulse-ring relative' : ''}`;
+        } else {
+          el.classList.add('opacity-45');
+          iconBox.className = 'step-icon w-7 h-7 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center shrink-0 z-10';
+        }
+
+        if (liveBadge) {
+          liveBadge.classList.toggle('hidden', stepNum !== currentStep);
+        }
+      });
+    }
+
+    // =========================================================================
+    // SERVICES RAPIDES À TABLE (Serveur, Wi-Fi, Addition, Avis)
+    // =========================================================================
+    function createServiceAlert(type, message) {
+      const exists = state.serviceAlerts.some(a => a.table === state.selectedTable && a.type === type);
+      if (!exists) {
+        state.serviceAlerts.unshift({
+          id: 'alert-' + Date.now(),
+          table: state.selectedTable,
+          type,
+          message,
+          createdAt: Date.now()
+        });
+        persistSharedState();
+      }
+    }
+
+    function callWaiter() {
+      const btn = document.getElementById('btn-call-waiter');
+      btn.classList.remove('bg-[#F4F6FB]');
+      btn.classList.add('bg-[#D9F94B]', 'shadow-lime');
+
+      document.getElementById('waiter-banner-text').textContent = `Il arrive à la Table ${state.selectedTable}`;
+      document.getElementById('waiter-banner').classList.remove('hidden');
+
+      createServiceAlert('waiter', `Table ${state.selectedTable} demande un serveur`);
+    }
+
+    function hideWaiterBanner() {
+      document.getElementById('waiter-banner').classList.add('hidden');
+    }
+
+    function toggleWifiCard() {
+      const card = document.getElementById('wifi-card');
+      const btn = document.getElementById('btn-wifi');
+      const isHidden = card.classList.contains('hidden');
+      card.classList.toggle('hidden', !isHidden);
+      if (isHidden) {
+        btn.classList.remove('bg-[#F4F6FB]');
+        btn.classList.add('bg-[#D9F94B]', 'shadow-lime');
+      } else {
+        btn.classList.add('bg-[#F4F6FB]');
+        btn.classList.remove('bg-[#D9F94B]', 'shadow-lime');
+      }
+    }
+
+    function copyWifiPassword() {
+      const pwd = document.getElementById('wifi-password').textContent;
+      const tempInput = document.createElement('input');
+      tempInput.value = pwd;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      const copyBtn = document.getElementById('copy-wifi-btn');
+      const copyText = document.getElementById('copy-wifi-text');
+      copyBtn.classList.remove('bg-[#0B132B]');
+      copyBtn.classList.add('bg-emerald-600');
+      copyText.textContent = 'Copié';
+
+      setTimeout(() => {
+        copyBtn.classList.add('bg-[#0B132B]');
+        copyBtn.classList.remove('bg-emerald-600');
+        copyText.textContent = 'Copier';
+      }, 2000);
+    }
+
+    // =========================================================================
+    // L'ADDITION & PAIEMENT
+    // =========================================================================
+    function renderBill() {
+      const list = document.getElementById('bill-items-list');
+      const order = getClientActiveOrder();
+      const items = order ? order.items : [];
+      const total = order ? order.total : 0;
+
+      list.innerHTML = items.map(item => `
+        <div class="flex items-center justify-between">
+          <span class="text-slate-700 font-medium">${item.qty} × ${item.name}</span>
+          <span class="font-bold text-[#0B132B]">${formatPrice(item.price * item.qty)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('bill-total-amount').textContent = formatPrice(total);
+
+      if (order && order.paymentStatus !== 'À régler') {
+        document.getElementById('payment-options-box').classList.add('hidden');
+        document.getElementById('payment-success-box').classList.remove('hidden');
+        document.getElementById('payment-success-title').textContent = order.paymentStatus;
+        document.getElementById('payment-success-sub').textContent = `${formatPrice(total)} • Merci !`;
+      } else {
+        document.getElementById('payment-options-box').classList.remove('hidden');
+        document.getElementById('payment-success-box').classList.add('hidden');
+      }
+    }
+
+    function processPayment(method) {
+      const order = getClientActiveOrder();
+      const total = order ? order.total : 0;
+
+      document.getElementById('payment-options-box').classList.add('hidden');
+      const successBox = document.getElementById('payment-success-box');
+      successBox.classList.remove('hidden');
+
+      const title = document.getElementById('payment-success-title');
+      const sub = document.getElementById('payment-success-sub');
+
+      if (method === 'online') {
+        title.textContent = 'Paiement réussi';
+        sub.textContent = `${formatPrice(total)} • Merci !`;
+        if (order) order.paymentStatus = 'Payé en ligne';
+      } else {
+        title.textContent = 'Demande envoyée';
+        sub.textContent = `Présentez-vous à la caisse (Table ${state.selectedTable})`;
+        if (order) order.paymentStatus = 'Payé en caisse';
+        createServiceAlert('bill', `Table ${state.selectedTable} demande l'addition à la caisse (${formatPrice(total)})`);
+      }
+
+      persistSharedState();
+    }
+
+    // =========================================================================
+    // AVIS GOOGLE (5 étoiles, tags & commentaire)
+    // =========================================================================
+    function setStarRating(count) {
+      state.rating = count;
+      document.querySelectorAll('.star-btn').forEach(btn => {
+        const starVal = parseInt(btn.dataset.star, 10);
+        const icon = btn.querySelector('svg');
+        if (starVal <= count) {
+          icon.classList.add('fill-amber-400', 'text-amber-400');
+          icon.classList.remove('text-slate-300');
+        } else {
+          icon.classList.remove('fill-amber-400', 'text-amber-400');
+          icon.classList.add('text-slate-300');
+        }
+      });
+
+      const labels = {
+        1: 'Décevant',
+        2: 'Moyen',
+        3: 'Correct',
+        4: 'Très bien',
+        5: 'Excellent'
+      };
+      document.getElementById('rating-label-badge').textContent = labels[count] || 'Excellent';
+    }
+
+    function toggleReviewTag(btn) {
+      const tag = btn.textContent.trim();
+      const isActive = btn.classList.contains('active');
+
+      if (isActive) {
+        btn.classList.remove('active', 'bg-[#0B132B]', 'text-white');
+        btn.classList.add('bg-[#F4F6FB]', 'text-[#0B132B]');
+        state.selectedTags = state.selectedTags.filter(t => t !== tag);
+      } else {
+        btn.classList.add('active', 'bg-[#0B132B]', 'text-white');
+        btn.classList.remove('bg-[#F4F6FB]', 'text-[#0B132B]');
+        state.selectedTags.push(tag);
+      }
+    }
+
+    function publishGoogleReview() {
+      const starsStr = '★'.repeat(state.rating) + '☆'.repeat(5 - state.rating);
+      const tagsStr = state.selectedTags.length > 0 ? state.selectedTags.join(', ') : 'Expérience vérifiée';
+      const comment = document.getElementById('review-comment').value.trim();
+      const summary = comment ? `${starsStr} • ${tagsStr} — « ${comment} »` : `${starsStr} • ${tagsStr}`;
+
+      document.getElementById('review-summary-text').textContent = summary;
+      document.getElementById('review-published-box').classList.remove('hidden');
+
+      state.latestReview = {
+        table: state.selectedTable,
+        summary
+      };
+      document.getElementById('mgr-review-table').textContent = `Table ${state.selectedTable}`;
+      document.getElementById('mgr-review-details').textContent = summary;
+      persistSharedState();
+    }
+
+    function resetClientJourney() {
+      document.getElementById('review-published-box').classList.add('hidden');
+      document.getElementById('review-comment').value = '';
+      showClientStep('menu');
+    }
+
+    // =========================================================================
+    // ESPACE GÉRANT : ALERTES SALLE, COMMANDES EN DIRECT & GESTION MENU
+    // =========================================================================
+    function setManagerOrderFilter(filter) {
+      state.managerOrderFilter = filter;
+      renderManagerOrders();
+    }
+
+    function advanceOrderFromManager(orderId) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+
+      order.isNew = false;
+      if (order.step < 4) {
+        order.step += 1;
+      }
+
+      persistSharedState();
+      renderManagerOrders();
+
+      const stepLabels = {
+        2: `Commande N°${order.id} lancée en cuisine`,
+        3: `Commande N°${order.id} marquée Prête`,
+        4: `Commande N°${order.id} servie à la Table ${order.table}`
+      };
+      triggerManagerSyncToast(stepLabels[order.step] || 'Statut mis à jour');
+    }
+
+    function dismissServiceAlert(alertId) {
+      state.serviceAlerts = state.serviceAlerts.filter(a => a.id !== alertId);
+      persistSharedState();
+      renderManagerAlerts();
+      lucide.createIcons();
+      triggerManagerSyncToast('Alerte salle traitée');
+    }
+
+    function renderManagerAlerts() {
+      const container = document.getElementById('manager-alerts-list');
+      const badge = document.getElementById('alerts-count-badge');
+      if (!container || !badge) return;
+
+      badge.textContent = state.serviceAlerts.length;
+
+      if (state.serviceAlerts.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-xs text-slate-400 flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span>Aucune demande en attente en salle</span>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.serviceAlerts.map(alert => {
+        const isBill = alert.type === 'bill';
+        return `
+          <div class="bg-amber-400/10 border border-amber-400/35 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${isBill ? 'bg-[#D9F94B] text-[#0B132B]' : 'bg-amber-400 text-[#0B132B]'} flex items-center justify-center shrink-0">
+                <i data-lucide="${isBill ? 'receipt' : 'bell-ring'}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-extrabold text-white truncate">${alert.message}</p>
+                <span class="text-[11px] text-amber-200/80 block">${formatElapsedTime(alert.createdAt)}</span>
+              </div>
+            </div>
+            <button onclick="dismissServiceAlert('${alert.id}')" class="px-3 py-1.5 rounded-xl bg-[#D9F94B] hover:brightness-95 text-[#0B132B] text-xs font-extrabold shrink-0 transition">
+              Traiter
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderManagerOrders() {
+      const filtersBar = document.getElementById('order-status-filters');
+      const grid = document.getElementById('manager-orders-grid');
+      if (!filtersBar || !grid) return;
+
+      const counts = {
+        all: state.orders.length,
+        '1': state.orders.filter(o => o.step === 1).length,
+        '2': state.orders.filter(o => o.step === 2).length,
+        '3': state.orders.filter(o => o.step === 3).length,
+        '4': state.orders.filter(o => o.step === 4).length
+      };
+
+      const filterDefs = [
+        { key: 'all', label: 'Toutes' },
+        { key: '1', label: 'Nouvelles' },
+        { key: '2', label: 'En préparation' },
+        { key: '3', label: 'Prêtes' },
+        { key: '4', label: 'Servies' }
+      ];
+
+      filtersBar.innerHTML = filterDefs.map(f => {
+        const active = state.managerOrderFilter === f.key;
+        return `
+          <button onclick="setManagerOrderFilter('${f.key}')" class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition ${active ? 'bg-[#D9F94B] text-[#0B132B]' : 'bg-white/10 text-slate-300 hover:bg-white/15'}">
+            <span>${f.label}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${active ? 'bg-[#0B132B] text-[#D9F94B]' : 'bg-white/15 text-white'}">${counts[f.key]}</span>
+          </button>
+        `;
+      }).join('');
+
+      const visibleOrders = state.orders.filter(o =>
+        state.managerOrderFilter === 'all' || String(o.step) === state.managerOrderFilter
+      );
+
+      if (visibleOrders.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white/5 border border-white/10 rounded-2xl p-6 text-center text-xs text-slate-400">
+            Aucune commande dans cette catégorie pour le moment.
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      const statusMeta = {
+        1: {
+          label: 'Nouvelle',
+          badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+          btnLabel: 'Accepter & Lancer en cuisine',
+          btnClass: 'bg-[#D9F94B] text-[#0B132B] hover:brightness-95 shadow-lime',
+          btnIcon: 'flame'
+        },
+        2: {
+          label: 'En préparation',
+          badgeClass: 'bg-amber-400/20 text-amber-300 border-amber-400/40',
+          btnLabel: 'Marquer Prête',
+          btnClass: 'bg-[#D9F94B] text-[#0B132B] hover:brightness-95 shadow-lime',
+          btnIcon: 'bell'
+        },
+        3: {
+          label: 'Prête au passe',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+          btnLabel: 'Marquer Servie à table',
+          btnClass: 'bg-emerald-400 text-[#0B132B] hover:brightness-95',
+          btnIcon: 'utensils'
+        },
+        4: {
+          label: 'Servie',
+          badgeClass: 'bg-white/10 text-slate-300 border-white/15',
+          btnLabel: 'Commande terminée',
+          btnClass: 'bg-white/10 text-slate-400 cursor-default',
+          btnIcon: 'check'
+        }
+      };
+
+      grid.innerHTML = visibleOrders.map(order => {
+        const meta = statusMeta[order.step] || statusMeta[1];
+        const isPaid = order.paymentStatus !== 'À régler';
+
+        return `
+          <div class="bg-[#0F172A] border ${order.step === 1 || order.isNew ? 'border-[#D9F94B] ring-1 ring-[#D9F94B]/40' : 'border-white/10'} rounded-3xl p-4 flex flex-col justify-between gap-3.5 shadow-lg transition-all">
+            <div>
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-xl bg-[#D9F94B] text-[#0B132B] font-display font-extrabold text-xs">
+                    Table ${order.table}
+                  </span>
+                  <span class="font-display font-extrabold text-sm text-white">N°${order.id}</span>
+                  ${(order.step === 1 || order.isNew) ? '<span class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold tracking-wider animate-pulse">NOUVEAU</span>' : ''}
+                </div>
+                <span class="px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${meta.badgeClass}">
+                  ${meta.label}
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2">
+                <span class="flex items-center gap-1">
+                  <i data-lucide="clock" class="w-3 h-3 text-[#D9F94B]"></i>
+                  ${formatClockTime(order.createdAt)} • ${formatElapsedTime(order.createdAt)}
+                </span>
+                <span class="font-bold ${isPaid ? 'text-emerald-400' : 'text-amber-300'}">
+                  ${order.paymentStatus}
+                </span>
+              </div>
+
+              <ul class="mt-3 space-y-1.5 bg-[#0B132B] rounded-2xl p-3 border border-white/5">
+                ${order.items.map(item => `
+                  <li class="flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-5 h-5 rounded-md bg-white/10 text-[#D9F94B] font-extrabold text-[11px] flex items-center justify-center shrink-0">${item.qty}×</span>
+                      <span class="text-white font-semibold truncate">${item.name}</span>
+                    </div>
+                    <span class="text-slate-400 font-medium shrink-0 ml-2">${formatPrice(item.price * item.qty)}</span>
+                  </li>
+                `).join('')}
+              </ul>
+
+              ${order.note ? `
+                <div class="mt-2 px-3 py-1.5 rounded-xl bg-amber-400/10 border border-amber-400/25 text-[11px] text-amber-200 flex items-center gap-1.5">
+                  <i data-lucide="message-square" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">Note : ${order.note}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="pt-1 space-y-2.5">
+              <div class="flex items-center justify-between text-xs px-1">
+                <span class="text-slate-400 font-semibold">Total ticket</span>
+                <span class="font-display font-extrabold text-base text-white">${formatPrice(order.total)}</span>
+              </div>
+
+              ${order.step < 4 ? `
+                <button onclick="advanceOrderFromManager(${order.id})" class="w-full py-2.5 px-3.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] ${meta.btnClass}">
+                  <i data-lucide="${meta.btnIcon}" class="w-4 h-4"></i>
+                  <span>${meta.btnLabel}</span>
+                </button>
+              ` : `
+                <div class="w-full py-2 px-3 rounded-2xl text-center text-xs font-bold ${meta.btnClass}">
+                  ✓ ${meta.btnLabel}
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderManagerView() {
+      document.getElementById('kpi-orders').textContent = state.kpis.orders;
+      document.getElementById('kpi-tables').textContent = state.kpis.tables;
+      document.getElementById('kpi-revenue').textContent = `${state.kpis.revenue} €`;
+
+      renderManagerAlerts();
+      renderManagerOrders();
+
+      if (state.latestReview) {
+        document.getElementById('mgr-review-table').textContent = `Table ${state.latestReview.table}`;
+        document.getElementById('mgr-review-details').textContent = state.latestReview.summary;
+      }
+
+      const list = document.getElementById('manager-menu-list');
+      list.innerHTML = state.menu.map(item => `
+        <div class="bg-white/10 border border-white/10 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 transition ${!item.available ? 'opacity-70' : ''}">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${item.image}" alt="${item.name}" onerror="this.src='https://placehold.co/150x150/0B132B/D9F94B?text=Plat'" class="w-11 h-11 rounded-xl object-cover shrink-0 ${!item.available ? 'grayscale' : ''}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <p class="font-display font-bold text-sm text-white truncate">${item.name}</p>
+                ${item.isCustom ? '<span class="px-1.5 py-0.5 rounded bg-[#D9F94B]/20 text-[#D9F94B] text-[9px] font-extrabold shrink-0">Nouveau</span>' : ''}
+              </div>
+              ${!item.available
+                ? '<span class="text-[11px] font-semibold text-rose-400 block">Épuisé • masqué du menu</span>'
+                : `<span class="text-[11px] text-slate-400 block">${item.category}</span>`
+              }
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <!-- Édition directe du prix -->
+            <div class="relative flex items-center">
+              <input
+                type="number"
+                step="0.10"
+                min="0"
+                value="${item.price.toFixed(2)}"
+                onchange="updateItemPrice('${item.id}', this.value)"
+                aria-label="Prix de ${item.name}"
+                class="w-16 sm:w-20 bg-[#0F172A] border border-white/20 focus:border-[#D9F94B] rounded-xl px-2 sm:px-2.5 py-1.5 text-right text-xs font-extrabold text-[#D9F94B] focus:outline-none"
+              >
+              <span class="text-xs font-bold text-slate-400 ml-1">€</span>
+            </div>
+
+            <!-- Interrupteur Actif / Rupture -->
+            <button
+              onclick="toggleItemAvailability('${item.id}')"
+              role="switch"
+              aria-checked="${item.available}"
+              aria-label="Disponibilité ${item.name}"
+              class="w-11 h-6 rounded-full p-0.5 transition-colors duration-200 ${item.available ? 'bg-[#D9F94B]' : 'bg-slate-600'}"
+            >
+              <span class="block w-5 h-5 rounded-full bg-[#0B132B] shadow-sm transform transition-transform duration-200 ${item.available ? 'translate-x-5' : 'translate-x-0'}"></span>
+            </button>
+
+            ${item.isCustom ? `
+              <button onclick="deleteCustomMenuItem('${item.id}')" title="Supprimer ce plat" class="p-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // AJOUT D'UN NOUVEAU PLAT / MENU PAR LE GÉRANT
+    // =========================================================================
+    const PRESET_DISH_IMAGES = [
+      { label: 'Entrecôte', url: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=300&q=80' },
+      { label: 'Pâtes Truffe', url: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=300&q=80' },
+      { label: 'Salade César', url: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=300&q=80' },
+      { label: 'Cocktail', url: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=300&q=80' },
+      { label: 'Fondant Choco', url: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=300&q=80' }
+    ];
+
+    function initPresetImages() {
+      const row = document.getElementById('preset-images-row');
+      if (!row) return;
+      row.innerHTML = PRESET_DISH_IMAGES.map((img, idx) => `
+        <button type="button" onclick="selectPresetImage('${img.url}')" class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#0B132B] border ${idx === 0 ? 'border-[#D9F94B]' : 'border-white/10'} hover:border-[#D9F94B] shrink-0 transition">
+          <img src="${img.url}" alt="${img.label}" class="w-6 h-6 rounded-lg object-cover">
+          <span class="text-[10px] font-bold text-slate-200">${img.label}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectPresetImage(url) {
+      document.getElementById('new-item-image').value = url;
+      updateNewImagePreview(url);
+    }
+
+    function updateNewImagePreview(url) {
+      const preview = document.getElementById('new-item-preview');
+      preview.src = url || 'https://placehold.co/150x150/0B132B/D9F94B?text=Plat';
+    }
+
+    function toggleAddMenuPanel(forceState) {
+      const panel = document.getElementById('add-menu-panel');
+      const shouldShow = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldShow);
+      if (shouldShow) {
+        initPresetImages();
+        lucide.createIcons();
+        document.getElementById('new-item-name').focus();
+      }
+    }
+
+    function toggleFormAllergen(btn) {
+      const isSelected = btn.classList.contains('selected');
+      if (isSelected) {
+        btn.classList.remove('selected', 'bg-[#D9F94B]', 'text-[#0B132B]', 'border-[#D9F94B]');
+        btn.classList.add('bg-white/10', 'text-slate-300', 'border-white/10');
+      } else {
+        btn.classList.add('selected', 'bg-[#D9F94B]', 'text-[#0B132B]', 'border-[#D9F94B]');
+        btn.classList.remove('bg-white/10', 'text-slate-300', 'border-white/10');
+      }
+    }
+
+    function handleCreateMenuItem(event) {
+      event.preventDefault();
+      const name = document.getElementById('new-item-name').value.trim();
+      const price = parseFloat(document.getElementById('new-item-price').value);
+      const category = document.getElementById('new-item-category').value;
+      const available = document.getElementById('new-item-available').value === 'true';
+      const description = document.getElementById('new-item-desc').value.trim();
+      const image = document.getElementById('new-item-image').value.trim() || PRESET_DISH_IMAGES[0].url;
+
+      if (!name || isNaN(price) || price < 0) return;
+
+      const selectedAllergens = Array.from(document.querySelectorAll('#new-item-allergens .allergen-pill.selected'))
+        .map(btn => btn.dataset.allergen);
+
+      const newItem = {
+        id: 'custom-' + Date.now(),
+        name,
+        shortToast: name.toLowerCase(),
+        description,
+        price,
+        category,
+        allergens: selectedAllergens,
+        available,
+        image,
+        isCustom: true
+      };
+
+      state.menu.unshift(newItem);
+
+      document.getElementById('add-menu-form').reset();
+      document.querySelectorAll('#new-item-allergens .allergen-pill').forEach(btn => {
+        btn.classList.remove('selected', 'bg-[#D9F94B]', 'text-[#0B132B]', 'border-[#D9F94B]');
+        btn.classList.add('bg-white/10', 'text-slate-300', 'border-white/10');
+      });
+      selectPresetImage(PRESET_DISH_IMAGES[0].url);
+      toggleAddMenuPanel(false);
+
+      persistSharedState();
+      renderManagerView();
+      renderClientMenu();
+      triggerManagerSyncToast('Nouveau plat publié');
+    }
+
+    function deleteCustomMenuItem(itemId) {
+      state.menu = state.menu.filter(m => m.id !== itemId);
+      if (state.cart[itemId]) {
+        delete state.cart[itemId];
+      }
+      persistSharedState();
+      renderManagerView();
+      renderClientMenu();
+      updateCartBar();
+      triggerManagerSyncToast('Plat retiré du menu');
+    }
+
+    function updateItemPrice(itemId, newPriceStr) {
+      const parsed = parseFloat(newPriceStr);
+      if (isNaN(parsed) || parsed < 0) return;
+
+      const item = state.menu.find(m => m.id === itemId);
+      if (item) {
+        item.price = parsed;
+        persistSharedState();
+        renderManagerView();
+        renderClientMenu();
+        triggerManagerSyncToast();
+      }
+    }
+
+    function toggleItemAvailability(itemId) {
+      const item = state.menu.find(m => m.id === itemId);
+      if (item) {
+        item.available = !item.available;
+        if (!item.available && state.cart[itemId]) {
+          delete state.cart[itemId];
+        }
+        persistSharedState();
+        renderManagerView();
+        renderClientMenu();
+        updateCartBar();
+        triggerManagerSyncToast();
+      }
+    }
+
+    let syncToastTimeout;
+    function triggerManagerSyncToast(customTitle) {
+      const toast = document.getElementById('manager-sync-toast');
+      const titleEl = toast.querySelector('p.font-bold');
+      if (titleEl) {
+        titleEl.textContent = customTitle || 'Site mis à jour instantanément';
+      }
+      toast.classList.remove('hidden');
+      clearTimeout(syncToastTimeout);
+      syncToastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2600);
+    }
+
+    // =========================================================================
+    // INITIALISATION AU CHARGEMENT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSharedState();
+      updateTableLabels();
+      updateManagerNavBadge();
+      renderClientMenu();
+      renderTablesGrid();
+      renderManagerView();
+      lucide.createIcons();
+
+      // Actualisation périodique des chronomètres en salle & cuisine
+      setInterval(() => {
+        if (state.mainMode === 'manager') {
+          renderManagerAlerts();
+          renderManagerOrders();
+          lucide.createIcons();
+        }
+      }, 30000);
+    });
+  </script>
+</body>
+</html>
